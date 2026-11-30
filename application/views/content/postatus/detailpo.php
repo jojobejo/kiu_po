@@ -13,11 +13,17 @@
                 </div><!-- /.col -->
                 <?php $this->load->view('content/postatus/modalNote') ?>
                 <?php $this->load->view('content/postatus/modalEditPO') ?>
+                <?php $this->load->view('content/postatus/modalEditTanggalPO') ?>
             </div><!-- /.row -->
         </div>
     </div>
 
     <section class="content">
+        <?php foreach (array('tanggal_po_success' => 'success', 'tanggal_po_error' => 'danger') as $flash_key => $alert_type) : ?>
+            <?php if ($message = $this->session->flashdata($flash_key)) : ?>
+                <div class="alert alert-<?= $alert_type ?>" role="alert"><?= html_escape($message) ?></div>
+            <?php endif; ?>
+        <?php endforeach; ?>
         <div class="card ">
             <div class="m-2">
                 <div class="">
@@ -25,14 +31,17 @@
                         <?php foreach ($status as $s) : ?>
                             <div class="col">
                                 <label for="noInv" class="">No Po</label>
-                                <input type="text" id="noInv" name="noInv" value="<?= $s->no_po ?>" class="form-control" readonly>
-                            </div>
-                            <?php if ($this->session->userdata('lv') == '2' && $s->status == 'PO REVISI') : ?>
-                                <div class="col">
-                                    <label for="noInv" class=""> Edit No.Po</label>
-                                    <a class="btn btn-block btn-success" data-toggle="modal" data-target="#modaleditnopo<?= $s->id_po ?>"><i class=" fas fa-pencil-alt"></i></a>
+                                <div class="input-group">
+                                    <input type="text" id="noInv" name="noInv" value="<?= html_escape($s->no_po) ?>" class="form-control" readonly>
+                                    <?php if ($this->session->userdata('lv') == '2' && $s->status == 'PO REVISI') : ?>
+                                        <div class="input-group-append">
+                                            <button type="button" class="btn btn-success" data-toggle="modal" data-target="#modaleditnopo<?= (int) $s->id_po ?>" title="Edit No PO" aria-label="Edit No PO">
+                                                <i class="fas fa-pencil-alt" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                    <?php endif; ?>
                                 </div>
-                            <?php endif; ?>
+                            </div>
 
                             <div class="col">
                                 <label for="naSupp" class="">Nama Suplier : </label>
@@ -40,7 +49,16 @@
                             </div>
                             <div class="col">
                                 <label for="tgTrans" class="">Tanggal Transaksi : &nbsp;&nbsp; </label>
-                                <input type="date" id="tgTrans" name="tgTrans" style="max-width: 250px;" value="<?= $s->tgl_transaksi ?>" class="form-control" readonly>
+                                <div class="input-group" style="max-width: 300px;">
+                                    <input type="date" id="tgTrans" name="tgTrans" value="<?= html_escape($s->tgl_transaksi) ?>" class="form-control" readonly>
+                                    <?php if ($this->session->userdata('lv') == '2' && $s->status == 'PO REVISI') : ?>
+                                        <div class="input-group-append">
+                                            <button type="button" class="btn btn-warning" data-toggle="modal" data-target="#modalEditTanggalPO<?= (int) $s->id_po ?>" title="Edit tanggal transaksi" aria-label="Edit tanggal transaksi">
+                                                <i class="fas fa-pencil-alt" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
                             </div>
                             <?php if ($this->session->userdata('lv') == '2') : ?>
                                 <div class="col-lg">

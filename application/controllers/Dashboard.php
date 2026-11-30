@@ -16,6 +16,29 @@ class Dashboard extends CI_Controller
 
     public function index()
     {
+        if ($this->session->userdata('status') !== 'is_login') {
+            redirect('Auth');
+            return;
+        }
+
+        // VIEW ADMIN
+        if ((string) $this->session->userdata('lv') === '1') {
+            $data['title']      = 'Dashboard Admin';
+            $kduser             = $this->session->userdata("kode");
+
+            $data['all']        = $this->M_Dashboard->totalAll($kduser)->result();
+            $data['done']       = $this->M_Dashboard->totalDone($kduser)->result();
+            $data['progress']   = $this->M_Dashboard->totalOnProgress($kduser)->result();
+            $data['reject']     = $this->M_Dashboard->totalReject($kduser)->result();
+            $data['restock']    = $this->M_Dashboard->totalRestock()->result();
+            $data['reqmrbarag'] = $this->M_Dashboard->getreqmasterbarang()->result();
+
+            $this->load->view('partial/header', $data);
+            $this->load->view('partial/sidebar');
+            $this->load->view('content/dashboard_admin', $data);
+            $this->load->view('partial/footer');
+            return;
+        }
 
         // VIEW PURCHASING
 
@@ -97,6 +120,9 @@ class Dashboard extends CI_Controller
             $this->load->view('partial/sidebar_ics');
             $this->load->view('content/dashboards/dashboard.php', $data);
             $this->load->view('partial/footer');
+        } else {
+            $this->session->sess_destroy();
+            redirect('Auth');
         }
     }
 }
