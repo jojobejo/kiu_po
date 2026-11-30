@@ -109,6 +109,10 @@ class M_PoStatus extends CI_Model
             $this->db->join('tb_barang c', 'c.kode_barang = a.kd_barang AND c.kd_suplier = a.kd_suplier', 'left');
         }
         $this->db->where('kd_po', $kdpo);
+        if ($this->db->field_exists('no_urut', 'tb_detail_po')) {
+            $this->db->order_by('CASE WHEN COALESCE(a.no_urut, 0) > 0 THEN 0 ELSE 1 END', 'ASC', false);
+            $this->db->order_by('a.no_urut', 'ASC');
+        }
         if ($this->db->field_exists('is_bonus', 'tb_detail_po')) {
             $this->db->order_by('COALESCE(a.is_bonus, 0)', 'ASC', false);
         }
@@ -436,7 +440,93 @@ class M_PoStatus extends CI_Model
             }
         }
 
+        if ($this->db->field_exists('no_urut', 'tb_detail_po') && !empty($filteredData['kd_po'])) {
+            if (!isset($filteredData['no_urut']) || (int) $filteredData['no_urut'] <= 0) {
+                $filteredData['no_urut'] = $this->getNextNoUrutDetailPo($filteredData['kd_po']);
+            }
+        }
+
         $this->db->insert('tb_detail_po', $filteredData);
+    }
+
+    public function getNextNoUrutDetailPo($kdpo)
+    {
+        if (!$this->db->field_exists('no_urut', 'tb_detail_po')) {
+            return 1;
+        }
+
+        $row = $this->db->select(' COALESCE(MAX(no_urut), 0) AS max_urut, COUNT(id_det_po) AS total_item ', false)
+            ->from('tb_detail_po')
+            ->where('kd_po', $kdpo)
+            ->get()
+            ->row();
+
+        if (!$row) {
+            return 1;
+        }
+
+        return max((int) $row->max_urut, (int) $row->total_item) + 1;
+    }
+
+    public function reorderDetailPo($kdpo, $id_det_po, $target_urut)
+    {
+        if (!$this->db->field_exists('no_urut', 'tb_detail_po')) {
+            return false;
+        }
+
+        $this->db->trans_begin();
+
+        $this->db->select('id_det_po, no_urut');
+        $this->db->from('tb_detail_po');
+        $this->db->where('kd_po', $kdpo);
+        $this->db->order_by('CASE WHEN COALESCE(no_urut, 0) > 0 THEN 0 ELSE 1 END', 'ASC', false);
+        $this->db->order_by('no_urut', 'ASC');
+        if ($this->db->field_exists('is_bonus', 'tb_detail_po')) {
+            $this->db->order_by('COALESCE(is_bonus, 0)', 'ASC', false);
+        }
+        $this->db->order_by('id_det_po', 'ASC');
+        $items = $this->db->get()->result();
+
+        if (empty($items)) {
+            $this->db->trans_rollback();
+            return false;
+        }
+
+        $orderedIds = array();
+        $currentIndex = -1;
+        foreach ($items as $idx => $item) {
+            $id = (int) $item->id_det_po;
+            $orderedIds[] = $id;
+            if ($id === (int) $id_det_po) {
+                $currentIndex = $idx;
+            }
+        }
+
+        if ($currentIndex === -1) {
+            $this->db->trans_rollback();
+            return false;
+        }
+
+        $totalItems = count($orderedIds);
+        $targetPos = max(1, min($totalItems, (int) $target_urut));
+        $targetIndex = $targetPos - 1;
+
+        // Pindahkan item ke posisi target dan geser item lain
+        array_splice($orderedIds, $currentIndex, 1);
+        array_splice($orderedIds, $targetIndex, 0, array((int) $id_det_po));
+
+        foreach ($orderedIds as $index => $itemId) {
+            $this->db->where('id_det_po', $itemId)
+                ->where('kd_po', $kdpo)
+                ->update('tb_detail_po', array('no_urut' => $index + 1));
+        }
+
+        if ($this->db->trans_status() === FALSE) {
+            $this->db->trans_rollback();
+            return false;
+        }
+
+        return $this->db->trans_commit();
     }
 
     function revisiPO($id, $data)
@@ -886,8 +976,21 @@ class M_PoStatus extends CI_Model
 
     public function get_ori_po($id_tmp)
     {
-        $this->db->from('tb_detail_po');
-        $this->db->where('kd_po', $id_tmp);
+        $this->db->select('a.*');
+        $this->db->from('tb_detail_po a');
+        $this->db->join('tb_suplier b', 'b.kd_suplier = a.kd_suplier');
+        if ($this->db->field_exists('merk_barang', 'tb_barang')) {
+            $this->db->join('tb_barang c', 'c.kode_barang = a.kd_barang AND c.kd_suplier = a.kd_suplier', 'left');
+        }
+        $this->db->where('a.kd_po', $id_tmp);
+        if ($this->db->field_exists('no_urut', 'tb_detail_po')) {
+            $this->db->order_by('CASE WHEN COALESCE(a.no_urut, 0) > 0 THEN 0 ELSE 1 END', 'ASC', false);
+            $this->db->order_by('a.no_urut', 'ASC');
+        }
+        if ($this->db->field_exists('is_bonus', 'tb_detail_po')) {
+            $this->db->order_by('COALESCE(a.is_bonus, 0)', 'ASC', false);
+        }
+        $this->db->order_by('a.id_det_po', 'ASC');
         return $this->db->get()->result();
     }
     public function get_ori_nk($id_tmp)

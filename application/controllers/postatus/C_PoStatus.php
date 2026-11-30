@@ -250,8 +250,10 @@ class C_PoStatus extends CI_Controller
         );
         $this->M_Postatus->addNote($updatenote);
         if ($tmp) {
+            $noUrutRepost = 1;
             foreach ($tmp as $chart) {
                 $listTransaksi = array(
+                    'no_urut'       => $noUrutRepost++,
                     'no_po'         => $nopo,
                     'kd_po'         => $kdpo,
                     'tgl_transaksi' => $tgl,
@@ -344,6 +346,33 @@ class C_PoStatus extends CI_Controller
         $this->M_Postatus->editnopo($idpo, $dataedited);
         $this->M_Postatus->editnopodet($kdpo, $dataedited);
         redirect('detailPO/' . $kdpo);
+    }
+
+    public function edit_urutan_detail_po()
+    {
+        $this->output->set_content_type('application/json');
+
+        if ($this->input->method(TRUE) !== 'POST') {
+            echo json_encode(array('status' => 'error', 'message' => 'Metode request tidak valid.'));
+            return;
+        }
+
+        $kdpo       = trim((string) $this->input->post('kdpo'));
+        $id_det_po  = (int) $this->input->post('id_det_po');
+        $no_urut    = (int) $this->input->post('no_urut');
+
+        if ($kdpo === '' || $id_det_po <= 0 || $no_urut <= 0) {
+            echo json_encode(array('status' => 'error', 'message' => 'Parameter nomor urut tidak valid.'));
+            return;
+        }
+
+        $updated = $this->M_Postatus->reorderDetailPo($kdpo, $id_det_po, $no_urut);
+
+        if ($updated) {
+            echo json_encode(array('status' => 'success', 'message' => 'Urutan tampilan barang berhasil diperbarui.'));
+        } else {
+            echo json_encode(array('status' => 'error', 'message' => 'Gagal memperbarui urutan tampilan barang.'));
+        }
     }
     public function hapuspo($kdpo)
     {

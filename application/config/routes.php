@@ -269,6 +269,7 @@ $route['repostponk/(:any)']                             = 'postatus/C_PoStatus/r
 
 $route['detailPO/(:any)']                               = 'postatus/C_PoStatus/detailPO/$1';
 $route['update_printout_po']                            = 'postatus/C_PoStatus/update_printout_po';
+$route['edit_urutan_detail_po']                         = 'postatus/C_PoStatus/edit_urutan_detail_po';
 
 $route['onhandpo/(:any)']                               = 'postatus/C_PoStatus/onhandpo/$1';
 $route['printOrder/(:any)']                             = 'postatus/C_PoStatus/printOrder/$1';

@@ -274,8 +274,10 @@ class C_Order extends CI_Controller
         );
         $this->M_Purchase->addNote($updatenote);
         if ($tmp) {
+            $noUrutBaru = 1;
             foreach ($tmp as $chart) {
                 $listTransaksi = array(
+                    'no_urut'       => $noUrutBaru++,
                     'no_po'         => $nopo,
                     'kd_po'         => $kdpo,
                     'tgl_transaksi' => $tgl,
