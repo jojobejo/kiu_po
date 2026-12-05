@@ -13,7 +13,7 @@
                 </div><!-- /.col -->
             </div><!-- /.row -->
             <div>
-                <?php $this->load->view('content/user/modal/modalUser') ?>
+                <?php $this->load->view('content/User/modal/modalUser') ?>
                 <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#modalAddUser">
                     <i class="fas fa-plus"></i>
                     Tambah User Baru

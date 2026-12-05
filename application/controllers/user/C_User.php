@@ -24,9 +24,9 @@ class C_User extends CI_Controller
 
         $this->load->view('partial/header', $data);
         $this->load->view('partial/sidebar');
-        $this->load->view('content/user/body', $data);
+        $this->load->view('content/User/body', $data);
         $this->load->view('partial/footer');
-        $this->load->view('content/user/datatables');
+        $this->load->view('content/User/datatables');
     }
 
     public function AddUser()
@@ -93,7 +93,7 @@ class C_User extends CI_Controller
 
         $this->load->view('partial/header', $data);
         $this->load->view('partial/sidebar');
-        $this->load->view('content/user/bodysetting', $data);
+        $this->load->view('content/User/bodysetting', $data);
         $this->load->view('partial/footer');
     }
     public function editPassword()
