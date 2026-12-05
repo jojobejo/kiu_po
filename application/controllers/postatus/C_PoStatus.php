@@ -16,6 +16,23 @@ class C_PoStatus extends CI_Controller
         $this->load->helper('download');
         $this->load->library('form_validation');
     }
+    
+    private function normalize_decimal_input($value)
+    {
+        $value = trim((string) $value);
+        $value = str_replace(' ', '', $value);
+
+        if ($value === '') {
+            return 0;
+        }
+
+        if (strpos($value, ',') !== false) {
+            $value = str_replace('.', '', $value);
+            $value = str_replace(',', '.', $value);
+        }
+
+        return is_numeric($value) ? (float) $value : 0;
+    }
 
     public function index()
     {
@@ -233,8 +250,10 @@ class C_PoStatus extends CI_Controller
         );
         $this->M_Postatus->addNote($updatenote);
         if ($tmp) {
+            $noUrutRepost = 1;
             foreach ($tmp as $chart) {
                 $listTransaksi = array(
+                    'no_urut'       => $noUrutRepost++,
                     'no_po'         => $nopo,
                     'kd_po'         => $kdpo,
                     'tgl_transaksi' => $tgl,
@@ -282,6 +301,38 @@ class C_PoStatus extends CI_Controller
             echo json_encode($data);
         }
     }
+    public function edit_tanggal_transaksi_po()
+    {
+        if ($this->input->method(TRUE) !== 'POST') {
+            show_error('Metode tidak diizinkan.', 405);
+            return;
+        }
+        if ($this->session->userdata('status') !== 'is_login' || (string) $this->session->userdata('lv') !== '2') {
+            show_error('Anda tidak memiliki hak untuk mengedit tanggal transaksi PO.', 403);
+            return;
+        }
+
+        $kdpo = $this->input->post('kdpo');
+        $tanggal = $this->input->post('tgl_transaksi');
+        if (!is_string($kdpo) || trim($kdpo) === '') {
+            show_error('Kode PO tidak valid.', 400);
+            return;
+        }
+        $date = is_string($tanggal) ? DateTime::createFromFormat('!Y-m-d', $tanggal) : false;
+        if (!$date || $date->format('Y-m-d') !== $tanggal || $date->format('Y') === '0000') {
+            $this->session->set_flashdata('tanggal_po_error', 'Tanggal transaksi tidak valid. Pilih tanggal yang benar.');
+            redirect('detailPO/' . rawurlencode($kdpo));
+            return;
+        }
+
+        if ($this->M_Postatus->update_tanggal_transaksi_revisi($kdpo, $tanggal)) {
+            $this->session->set_flashdata('tanggal_po_success', 'Tanggal transaksi berhasil diperbarui.');
+        } else {
+            $this->session->set_flashdata('tanggal_po_error', 'Tanggal gagal diperbarui. Pastikan PO masih berstatus PO REVISI.');
+        }
+        redirect('detailPO/' . rawurlencode($kdpo));
+    }
+
     public function edit_no_po()
     {
         $idpo = $this->input->post('id_po');
@@ -295,6 +346,33 @@ class C_PoStatus extends CI_Controller
         $this->M_Postatus->editnopo($idpo, $dataedited);
         $this->M_Postatus->editnopodet($kdpo, $dataedited);
         redirect('detailPO/' . $kdpo);
+    }
+
+    public function edit_urutan_detail_po()
+    {
+        $this->output->set_content_type('application/json');
+
+        if ($this->input->method(TRUE) !== 'POST') {
+            echo json_encode(array('status' => 'error', 'message' => 'Metode request tidak valid.'));
+            return;
+        }
+
+        $kdpo       = trim((string) $this->input->post('kdpo'));
+        $id_det_po  = (int) $this->input->post('id_det_po');
+        $no_urut    = (int) $this->input->post('no_urut');
+
+        if ($kdpo === '' || $id_det_po <= 0 || $no_urut <= 0) {
+            echo json_encode(array('status' => 'error', 'message' => 'Parameter nomor urut tidak valid.'));
+            return;
+        }
+
+        $updated = $this->M_Postatus->reorderDetailPo($kdpo, $id_det_po, $no_urut);
+
+        if ($updated) {
+            echo json_encode(array('status' => 'success', 'message' => 'Urutan tampilan barang berhasil diperbarui.'));
+        } else {
+            echo json_encode(array('status' => 'error', 'message' => 'Gagal memperbarui urutan tampilan barang.'));
+        }
     }
     public function hapuspo($kdpo)
     {
@@ -622,8 +700,8 @@ class C_PoStatus extends CI_Controller
         $kdbarang   = $this->input->post('kd_isi');
         $nmbarang   = $this->input->post('nama_isi');
         $satuan     = $this->input->post('satuan_isi');
-        $qty        = $this->input->post('qty_isi');
-        $hargaQty   = $this->input->post('hrg_isi');
+        $qty        = $this->normalize_decimal_input($this->input->post('qty_isi'));
+        $hargaQty   = $this->normalize_decimal_input($this->input->post('hrg_isi'));
         $hargahasil = $hargaQty * $qty;
 
         $data = array(
@@ -786,8 +864,20 @@ class C_PoStatus extends CI_Controller
 
     public function postatusnk()
     {
+        //VIEW-DIREKTORAT OPERASIONAL: seluruh PO nonkomersil, semua departemen
+        if ($this->session->userdata('lv') == '5' && $this->session->userdata('kode') == 'DIROP') {
+            $data['title'] = 'PO Status';
+            $data['po'] = $this->M_Postatus->getAllNk()->result();
+
+            $this->load->view('partial/header', $data);
+            $this->load->view('partial/sidebar');
+            $this->load->view('content/postatus/nonkomersilstatus', $data);
+            $this->load->view('partial/footer');
+            $this->load->view('content/postatus/datatables');
+        }
+
         //VIEW-PURCHASING
-        if ($this->session->userdata('lv') == '2') {
+        elseif ($this->session->userdata('lv') == '2') {
 
             $data['title'] = 'PO Status';
             $dp = $this->session->userdata('departemen');
@@ -1937,6 +2027,99 @@ class C_PoStatus extends CI_Controller
         $this->load->view('content/postatus/srcnonkomersilstatus', $data);
         $this->load->view('partial/footer');
         $this->load->view('content/postatus/datatables');
+    }
+    
+    public function cancel_pengajuan_ponk()
+    {
+        $kd_po_req = $this->input->post('kd_po_req', true);
+        list($isValid, $ponk, $message) = $this->validatePonkForAjax($kd_po_req);
+
+        if (!$isValid) {
+            return $this->responseJson(false, $message);
+        }
+
+        $updated = $this->M_Postatus->cancel_pengajuan_ponk($ponk->kd_po_req);
+        if (!$updated) {
+            return $this->responseJson(false, 'Data gagal diperbarui');
+        }
+
+        $this->M_Postatus->addNote(array(
+            'kd_po' => $ponk->kd_po_nk,
+            'isi_note' => 'PO CANCEL - PENGAJUAN DIBATALKAN',
+            'kd_user' => $this->session->userdata('kode'),
+            'nama_user' => $this->session->userdata('nama_user'),
+            'note_for' => '1',
+            'update_status' => '1'
+        ));
+
+        return $this->responseJson(true, 'Data berhasil diperbarui');
+    }
+    
+    public function update_tujuan_pembelian_ponk()
+    {
+        $kd_po_req = $this->input->post('kd_po_req', true);
+        $tujuan_pembelian = trim((string) $this->input->post('tujuan_pembelian', true));
+        list($isValid, $ponk, $message) = $this->validatePonkForAjax($kd_po_req);
+
+        if (!$isValid) {
+            return $this->responseJson(false, $message);
+        }
+
+        if ($tujuan_pembelian === '') {
+            return $this->responseJson(false, 'Tujuan pembelian tidak boleh kosong');
+        }
+
+        $updated = $this->M_Postatus->update_tujuan_pembelian_ponk($ponk->kd_po_req, $tujuan_pembelian);
+        if (!$updated) {
+            return $this->responseJson(false, 'Data gagal diperbarui');
+        }
+
+        $this->M_Postatus->addNote(array(
+            'kd_po' => $ponk->kd_po_nk,
+            'isi_note' => 'EDIT DATA TUJUAN PEMBELIAN',
+            'kd_user' => $this->session->userdata('kode'),
+            'nama_user' => $this->session->userdata('nama_user'),
+            'note_for' => '1',
+            'update_status' => '1'
+        ));
+
+        return $this->responseJson(true, 'Data berhasil diperbarui');
+    }
+
+    private function validatePonkForAjax($kd_po_req)
+    {
+        $kd_po_req = trim((string) $kd_po_req);
+        if ($kd_po_req === '') {
+            return array(false, null, 'Kode pengajuan tidak boleh kosong');
+        }
+
+        if (!$this->session->userdata('kode')) {
+            return array(false, null, 'Sesi login sudah berakhir, silakan login ulang');
+        }
+
+        $ponk = $this->M_Postatus->get_ponk_by_req($kd_po_req);
+        if (!$ponk) {
+            return array(false, null, 'Data pengajuan tidak ditemukan');
+        }
+
+        $blockedStatuses = array('DONE', 'REJECT', 'PENGAJUAN DIBATALKAN');
+        if (in_array($ponk->status, $blockedStatuses, true)) {
+            return array(false, null, 'Data dengan status ' . $ponk->status . ' tidak dapat diubah');
+        }
+
+        return array(true, $ponk, '');
+    }
+
+    private function responseJson($status, $message, $httpStatus = 200)
+    {
+        $this->output
+            ->set_status_header($httpStatus)
+            ->set_content_type('application/json')
+            ->set_output(json_encode(array(
+                'status' => (bool) $status,
+                'message' => $message
+            )));
+        return;
     }
 
     public function historidone($lv, $user)

@@ -121,6 +121,87 @@
             });
         });
 
+        // === EDIT NOMOR URUT TAMPILAN ===
+        $(document).on('click', '.btn-edit-urutan', function() {
+            var idDetPo = $(this).data('id');
+            var kdpo = $(this).data('kdpo');
+            var namaBarang = $(this).data('nama');
+            var urut = $(this).data('urut');
+            var maxUrut = $(this).data('max');
+
+            $('#urut_id_det_po').val(idDetPo);
+            $('#urut_kdpo').val(kdpo);
+            $('#urut_nama_barang').val(namaBarang);
+            $('#urut_no_urut').val(urut).attr('max', maxUrut);
+            $('#urut_help_text').text('Masukkan angka urutan antara 1 sampai ' + maxUrut + ' (item lain akan bergeser otomatis).');
+        });
+
+        $('#formEditUrutanPO').on('submit', function(e) {
+            e.preventDefault();
+
+            var idDetPo = $('#urut_id_det_po').val();
+            var kdpo = $('#urut_kdpo').val();
+            var noUrut = parseInt($('#urut_no_urut').val(), 10);
+            var maxUrut = parseInt($('#urut_no_urut').attr('max'), 10) || 1;
+
+            if (!noUrut || noUrut < 1) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Nomor Urut Tidak Valid',
+                    text: 'Nomor urut harus berupa angka minimal 1.'
+                });
+                return;
+            }
+
+            if (noUrut > maxUrut) {
+                noUrut = maxUrut;
+            }
+
+            var $btn = $('#btnSimpanUrutanPO');
+            $btn.prop('disabled', true);
+
+            $.ajax({
+                url: "<?= base_url('edit_urutan_detail_po') ?>",
+                type: "POST",
+                data: {
+                    kdpo: kdpo,
+                    id_det_po: idDetPo,
+                    no_urut: noUrut
+                },
+                dataType: "JSON",
+                cache: false,
+                success: function(res) {
+                    if (res && res.status === 'success') {
+                        $('#modalEditUrutanPO').modal('hide');
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil',
+                            text: res.message || 'Urutan tampilan berhasil diperbarui.',
+                            timer: 1200,
+                            showConfirmButton: false
+                        }).then(function() {
+                            location.reload();
+                        });
+                    } else {
+                        $btn.prop('disabled', false);
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Gagal',
+                            text: (res && res.message) ? res.message : 'Gagal memperbarui nomor urut.'
+                        });
+                    }
+                },
+                error: function() {
+                    $btn.prop('disabled', false);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Kesalahan Server',
+                        text: 'Tidak dapat terhubung ke server.'
+                    });
+                }
+            });
+        });
+
 
         // === ACC DIREKTUR ===
         // $(document).on('click', '.btn-konfirmasi', function(e) {

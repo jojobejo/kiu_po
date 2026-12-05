@@ -175,3 +175,35 @@
         <!-- /.modal-dialog -->
     </div>
 <?php endforeach; ?>
+
+<div class="modal fade" id="modalEditUrutanPO" tabindex="-1" role="dialog" aria-labelledby="modalEditUrutanPOLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning">
+                <h4 class="modal-title" id="modalEditUrutanPOLabel">Edit Nomor Urut Tampilan</h4>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <form id="formEditUrutanPO">
+                <div class="modal-body">
+                    <input type="hidden" id="urut_id_det_po" name="id_det_po" value="">
+                    <input type="hidden" id="urut_kdpo" name="kdpo" value="">
+                    <div class="form-group">
+                        <label for="urut_nama_barang">Nama Barang</label>
+                        <input type="text" class="form-control" id="urut_nama_barang" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label for="urut_no_urut">Nomor Urut Tampilan <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="urut_no_urut" name="no_urut" min="1" required>
+                        <small class="form-text text-muted" id="urut_help_text">Masukkan angka urutan tampilan (item lain akan menyesuaikan otomatis).</small>
+                    </div>
+                </div>
+                <div class="modal-footer justify-content-between">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-warning" id="btnSimpanUrutanPO">Simpan Urutan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

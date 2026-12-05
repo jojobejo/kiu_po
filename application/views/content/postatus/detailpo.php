@@ -13,11 +13,17 @@
                 </div><!-- /.col -->
                 <?php $this->load->view('content/postatus/modalNote') ?>
                 <?php $this->load->view('content/postatus/modalEditPO') ?>
+                <?php $this->load->view('content/postatus/modalEditTanggalPO') ?>
             </div><!-- /.row -->
         </div>
     </div>
 
     <section class="content">
+        <?php foreach (array('tanggal_po_success' => 'success', 'tanggal_po_error' => 'danger') as $flash_key => $alert_type) : ?>
+            <?php if ($message = $this->session->flashdata($flash_key)) : ?>
+                <div class="alert alert-<?= $alert_type ?>" role="alert"><?= html_escape($message) ?></div>
+            <?php endif; ?>
+        <?php endforeach; ?>
         <div class="card ">
             <div class="m-2">
                 <div class="">
@@ -25,14 +31,17 @@
                         <?php foreach ($status as $s) : ?>
                             <div class="col">
                                 <label for="noInv" class="">No Po</label>
-                                <input type="text" id="noInv" name="noInv" value="<?= $s->no_po ?>" class="form-control" readonly>
-                            </div>
-                            <?php if ($this->session->userdata('lv') == '2' && $s->status == 'PO REVISI') : ?>
-                                <div class="col">
-                                    <label for="noInv" class=""> Edit No.Po</label>
-                                    <a class="btn btn-block btn-success" data-toggle="modal" data-target="#modaleditnopo<?= $s->id_po ?>"><i class=" fas fa-pencil-alt"></i></a>
+                                <div class="input-group">
+                                    <input type="text" id="noInv" name="noInv" value="<?= html_escape($s->no_po) ?>" class="form-control" readonly>
+                                    <?php if ($this->session->userdata('lv') == '2' && $s->status == 'PO REVISI') : ?>
+                                        <div class="input-group-append">
+                                            <button type="button" class="btn btn-success" data-toggle="modal" data-target="#modaleditnopo<?= (int) $s->id_po ?>" title="Edit No PO" aria-label="Edit No PO">
+                                                <i class="fas fa-pencil-alt" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                    <?php endif; ?>
                                 </div>
-                            <?php endif; ?>
+                            </div>
 
                             <div class="col">
                                 <label for="naSupp" class="">Nama Suplier : </label>
@@ -40,7 +49,16 @@
                             </div>
                             <div class="col">
                                 <label for="tgTrans" class="">Tanggal Transaksi : &nbsp;&nbsp; </label>
-                                <input type="date" id="tgTrans" name="tgTrans" style="max-width: 250px;" value="<?= $s->tgl_transaksi ?>" class="form-control" readonly>
+                                <div class="input-group" style="max-width: 300px;">
+                                    <input type="date" id="tgTrans" name="tgTrans" value="<?= html_escape($s->tgl_transaksi) ?>" class="form-control" readonly>
+                                    <?php if ($this->session->userdata('lv') == '2' && $s->status == 'PO REVISI') : ?>
+                                        <div class="input-group-append">
+                                            <button type="button" class="btn btn-warning" data-toggle="modal" data-target="#modalEditTanggalPO<?= (int) $s->id_po ?>" title="Edit tanggal transaksi" aria-label="Edit tanggal transaksi">
+                                                <i class="fas fa-pencil-alt" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
                             </div>
                             <?php if ($this->session->userdata('lv') == '2') : ?>
                                 <div class="col-lg">
@@ -309,9 +327,13 @@
             </div>
         <?php endif; ?>
 
+        <?php $showOrderCol = in_array($s->status, array('PO REVISI', 'REVISI', 'RE POST', 'RE-POST', 'DONE'), true); ?>
         <table class="table table-bordered table-striped ">
             <thead style="background-color: #212529; color:white;">
                 <tr>
+                    <?php if ($showOrderCol) : ?>
+                        <td style="width: 100px; text-align: center;">Urutan</td>
+                    <?php endif; ?>
                     <td>No</td>
                     <td>Nama Barang</td>
                     <td>Satuan</td>
@@ -330,9 +352,18 @@
             </thead>
             <tbody>
                 <?php $no = 1;
-                            foreach ($detail as $d) : ?>
+                $totalItemDetail = is_array($detail) ? count($detail) : 0;
+                foreach ($detail as $d) :
+                    $currentNo = $no++; ?>
                     <tr>
-                        <td><?= $no++; ?></td>
+                        <?php if ($showOrderCol) : ?>
+                            <td style="text-align: center;">
+                                <button type="button" class="btn btn-warning btn-sm btn-edit-urutan" data-toggle="modal" data-target="#modalEditUrutanPO" data-id="<?= (int) $d->id_det_po ?>" data-kdpo="<?= html_escape($d->kd_po) ?>" data-nama="<?= html_escape($d->nama_barang) ?>" data-urut="<?= $currentNo ?>" data-max="<?= $totalItemDetail ?>" title="Edit Nomor Urut Tampilan">
+                                    <i class="fas fa-sort-numeric-down"></i> Urut
+                                </button>
+                            </td>
+                        <?php endif; ?>
+                        <td><?= $currentNo; ?></td>
                         <td><?= $d->nama_barang ?></td>
                         <td><?= $d->satuan ?></td>
                         <td><?= $d->qty ?></td>
@@ -369,9 +400,10 @@
                         <?php endif; ?>
                     </tr>
                 <?php endforeach; ?>
+                <?php $labelColspan = $showOrderCol ? 6 : 5; ?>
                 <?php foreach ($total as $t) : ?>
                     <tr>
-                        <td colspan="5" style="text-align: end; padding-right:3%; font-weight: bold;">Total Harga</td>
+                        <td colspan="<?= $labelColspan ?>" style="text-align: end; padding-right:3%; font-weight: bold;">Total Harga</td>
                         <td colspan="2" style="font-weight: bold;">Rp. <?= number_format($t->total_harga) ?></td>
                     </tr>
                 <?php endforeach; ?>
@@ -382,7 +414,7 @@
                         <td colspan="1" style="font-weight: bold;"> <?= $s->tmpo_pembayaran ?> Hari </td>
                         <td colspan="1" style="text-align: end; padding-right:3%; font-weight: bold;"> Franko Pengiriman : </td>
                         <td colspan="2" style="font-weight: bold;"> <?= $s->gdg_pengiriman ?> </td>
-                        <td colspan="2" style="font-weight: bold;"></td>
+                        <td colspan="<?= $showOrderCol ? 3 : 2 ?>" style="font-weight: bold;"></td>
                     </tr>
                     <tr>
                         <td colspan="8" class="bg-black color-palette" style="text-align: center;">LIST DISKON</td>
@@ -390,7 +422,7 @@
                     <?php foreach ($diskon as $d) : ?>
                         <?php if ($diskon > 0) : ?>
                             <tr>
-                                <td colspan="5" style="text-align: end; padding-right:3%; font-weight: bold;"><?= $d->keterangan ?> : </td>
+                                <td colspan="<?= $labelColspan ?>" style="text-align: end; padding-right:3%; font-weight: bold;"><?= $d->keterangan ?> : </td>
                                 <td colspan="2" style="font-weight: bold;">
                                     Rp. <?= number_format($d->nominal) ?>
                                     <?php if ($this->session->userdata('lv') < '3' && $s->status == 'DONE') : ?>
@@ -418,17 +450,17 @@
                                         $hargaPajak = $stlhDiskon * $tax;
                                         $hargaAll = $stlhDiskon + $hargaPajak; ?>
                             <tr>
-                                <td colspan="5" style="text-align: end; padding-right:3%; font-weight: bold;">Total Harga Setelah Diskon :</td>
+                                <td colspan="<?= $labelColspan ?>" style="text-align: end; padding-right:3%; font-weight: bold;">Total Harga Setelah Diskon :</td>
                                 <td colspan="2" style="font-weight: bold;"> Rp.<?= number_format($stlhDiskon) ?> </td>
                             </tr>
 
                             <tr>
-                                <td colspan="5" style="text-align: end; padding-right:3%; font-weight: bold;">Tax : <?= $s->tax ?>(%)</td>
+                                <td colspan="<?= $labelColspan ?>" style="text-align: end; padding-right:3%; font-weight: bold;">Tax : <?= $s->tax ?>(%)</td>
                                 <td colspan="2" style="font-weight: bold;"> Rp. <?= number_format($hargaPajak) ?> </td>
                             </tr>
 
                             <tr>
-                                <td colspan="5" style="text-align: end; padding-right:3%; font-weight: bold;">Grand Total Harga</td>
+                                <td colspan="<?= $labelColspan ?>" style="text-align: end; padding-right:3%; font-weight: bold;">Grand Total Harga</td>
                                 <td colspan="2" style="font-weight: bold;">Rp. <?= number_format($hargaAll) ?></td>
                             </tr>
                         <?php endforeach; ?>
@@ -440,7 +472,7 @@
                         <td colspan="1" style="font-weight: bold;"><?= $s->tmpo_pembayaran ?></td>
                         <td colspan="1" style="text-align: end; padding-right:3%; font-weight: bold;"> Franko Pengiriman : </td>
                         <td colspan="1" style="font-weight: bold;"><?= $s->gdg_pengiriman ?></td>
-                        <td colspan="2" style="font-weight: bold;"></td>
+                        <td colspan="<?= $showOrderCol ? 3 : 2 ?>" style="font-weight: bold;"></td>
                     </tr>
                     <tr>
                         <td colspan="8" class="bg-black color-palette" style="text-align: center;">LIST DISKON</td>
@@ -448,7 +480,7 @@
                     <?php foreach ($diskon as $d) : ?>
                         <?php if ($diskon > 0) : ?>
                             <tr>
-                                <td colspan="5" style="text-align: end; padding-right:3%; font-weight: bold;"><?= $d->keterangan ?> : </td>
+                                <td colspan="<?= $labelColspan ?>" style="text-align: end; padding-right:3%; font-weight: bold;"><?= $d->keterangan ?> : </td>
                                 <td colspan="2" style="font-weight: bold;">
                                     Rp. <?= number_format($d->nominal) ?>
                                 </td>
@@ -465,17 +497,17 @@
                                         $hargaPajak = $stlhDiskon * $tax;
                                         $hargaAll = $stlhDiskon + $hargaPajak; ?>
                             <tr>
-                                <td colspan="5" style="text-align: end; padding-right:3%; font-weight: bold;">Total Harga Setelah Diskon :</td>
+                                <td colspan="<?= $labelColspan ?>" style="text-align: end; padding-right:3%; font-weight: bold;">Total Harga Setelah Diskon :</td>
                                 <td colspan="2" style="font-weight: bold;"> Rp.<?= number_format($stlhDiskon) ?> </td>
                             </tr>
 
                             <tr>
-                                <td colspan="5" style="text-align: end; padding-right:3%; font-weight: bold;">Tax : <?= $s->tax ?>(%)</td>
+                                <td colspan="<?= $labelColspan ?>" style="text-align: end; padding-right:3%; font-weight: bold;">Tax : <?= $s->tax ?>(%)</td>
                                 <td colspan="2" style="font-weight: bold;"> Rp. <?= number_format($hargaPajak) ?> </td>
                             </tr>
 
                             <tr>
-                                <td colspan="5" style="text-align: end; padding-right:3%; font-weight: bold;">Grand Total Harga</td>
+                                <td colspan="<?= $labelColspan ?>" style="text-align: end; padding-right:3%; font-weight: bold;">Grand Total Harga</td>
                                 <td colspan="2" style="font-weight: bold;">Rp. <?= number_format($hargaAll) ?></td>
                             </tr>
                         <?php endforeach; ?>
@@ -487,7 +519,7 @@
                         <td colspan="1" style="font-weight: bold;"> <?= $s->tmpo_pembayaran ?> Hari </td>
                         <td colspan="1" style="text-align: end; padding-right:3%; font-weight: bold;"> Franko Pengiriman : </td>
                         <td colspan="2" style="font-weight: bold;"> <?= $s->gdg_pengiriman ?> </td>
-                        <td colspan="1" style="font-weight: bold;"></td>
+                        <td colspan="<?= $showOrderCol ? 2 : 1 ?>" style="font-weight: bold;"></td>
                     </tr>
                     <tr>
                         <td colspan="8" class="bg-black color-palette" style="text-align: center;">LIST DISKON</td>
@@ -495,7 +527,7 @@
                     <?php foreach ($diskon as $d) : ?>
                         <?php if ($diskon > 0) : ?>
                             <tr>
-                                <td colspan="5" style="text-align: end; padding-right:3%; font-weight: bold;"><?= $d->keterangan ?> : </td>
+                                <td colspan="<?= $labelColspan ?>" style="text-align: end; padding-right:3%; font-weight: bold;"><?= $d->keterangan ?> : </td>
                                 <td colspan="1" style="font-weight: bold;">
                                     Rp. <?= number_format($d->nominal) ?>
                                     <?php if ($this->session->userdata('lv') != '3') : ?>
@@ -520,17 +552,17 @@
                                         $hargaPajak = $stlhDiskon * $tax;
                                         $hargaAll = $stlhDiskon + $hargaPajak; ?>
                             <tr>
-                                <td colspan="5" style="text-align: end; padding-right:3%; font-weight: bold;">Total Harga Setelah Diskon :</td>
+                                <td colspan="<?= $labelColspan ?>" style="text-align: end; padding-right:3%; font-weight: bold;">Total Harga Setelah Diskon :</td>
                                 <td colspan="2" style="font-weight: bold;"> Rp.<?= number_format($stlhDiskon) ?> </td>
                             </tr>
 
                             <tr>
-                                <td colspan="5" style="text-align: end; padding-right:3%; font-weight: bold;">Tax : <?= $s->tax ?>(%)</td>
+                                <td colspan="<?= $labelColspan ?>" style="text-align: end; padding-right:3%; font-weight: bold;">Tax : <?= $s->tax ?>(%)</td>
                                 <td colspan="2" style="font-weight: bold;"> Rp. <?= number_format($hargaPajak) ?> </td>
                             </tr>
 
                             <tr>
-                                <td colspan="5" style="text-align: end; padding-right:3%; font-weight: bold;">Grand Total Harga</td>
+                                <td colspan="<?= $labelColspan ?>" style="text-align: end; padding-right:3%; font-weight: bold;">Grand Total Harga</td>
                                 <td colspan="2" style="font-weight: bold;">Rp. <?= number_format($hargaAll) ?></td>
                             </tr>
                         <?php endforeach; ?>
@@ -542,7 +574,7 @@
                         <td colspan="1" style="font-weight: bold;"> <?= $s->tmpo_pembayaran ?> Hari </td>
                         <td colspan="1" style="text-align: end; padding-right:3%; font-weight: bold;"> Franko Pengiriman : </td>
                         <td colspan="2" style="font-weight: bold;"> <?= $s->gdg_pengiriman ?> </td>
-                        <td colspan="2" style="font-weight: bold;"></td>
+                        <td colspan="<?= $showOrderCol ? 3 : 2 ?>" style="font-weight: bold;"></td>
                     </tr>
                     <tr>
                         <td colspan="8" class="bg-black color-palette" style="text-align: center;">LIST DISKON</td>
@@ -550,7 +582,7 @@
                     <?php foreach ($diskon as $d) : ?>
                         <?php if ($diskon > 0) : ?>
                             <tr>
-                                <td colspan="5" style="text-align: end; padding-right:3%; font-weight: bold;"><?= $d->keterangan ?> : </td>
+                                <td colspan="<?= $labelColspan ?>" style="text-align: end; padding-right:3%; font-weight: bold;"><?= $d->keterangan ?> : </td>
                                 <td colspan="1" style="font-weight: bold;">
                                     Rp. <?= number_format($d->nominal, 2) ?>
                                     <?php if ($this->session->userdata('lv') != '3') : ?>
@@ -575,17 +607,17 @@
                                         $hargaPajak = $stlhDiskon * $tax;
                                         $hargaAll = $stlhDiskon + $hargaPajak; ?>
                             <tr>
-                                <td colspan="5" style="text-align: end; padding-right:3%; font-weight: bold;">Total Harga Setelah Diskon :</td>
+                                <td colspan="<?= $labelColspan ?>" style="text-align: end; padding-right:3%; font-weight: bold;">Total Harga Setelah Diskon :</td>
                                 <td colspan="2" style="font-weight: bold;"> Rp.<?= number_format($stlhDiskon) ?> </td>
                             </tr>
 
                             <tr>
-                                <td colspan="5" style="text-align: end; padding-right:3%; font-weight: bold;">Tax : <?= $s->tax ?>(%)</td>
+                                <td colspan="<?= $labelColspan ?>" style="text-align: end; padding-right:3%; font-weight: bold;">Tax : <?= $s->tax ?>(%)</td>
                                 <td colspan="2" style="font-weight: bold;"> Rp. <?= number_format($hargaPajak) ?> </td>
                             </tr>
 
                             <tr>
-                                <td colspan="5" style="text-align: end; padding-right:3%; font-weight: bold;">Grand Total Harga</td>
+                                <td colspan="<?= $labelColspan ?>" style="text-align: end; padding-right:3%; font-weight: bold;">Grand Total Harga</td>
                                 <td colspan="2" style="font-weight: bold;">Rp. <?= number_format($hargaAll) ?></td>
                             </tr>
                         <?php endforeach; ?>

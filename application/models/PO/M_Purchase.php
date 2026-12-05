@@ -91,6 +91,7 @@ class M_Purchase extends CI_Model
         $this->db->select('*');
         $this->db->from('tb_tmp_item');
         $this->db->where('kode_suplier', $kd);
+        $this->db->order_by('id_tmp', 'ASC');
         $query = $this->db->get()->result();
         return $query;
     }
@@ -113,6 +114,7 @@ class M_Purchase extends CI_Model
     {
         $this->db->from('tb_tmp_item');
         $this->db->where('kode_suplier', $id_tmp);
+        $this->db->order_by('id_tmp', 'ASC');
         return $this->db->get()->result();
     }
 
